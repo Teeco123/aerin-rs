@@ -3,6 +3,10 @@ use wgpu::util::DeviceExt;
 
 use crate::Vertex;
 
+#[repr(transparent)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MeshId(pub u32);
+
 #[derive(Clone)]
 pub struct Mesh {
     vertex_buffer: wgpu::Buffer,
@@ -31,9 +35,12 @@ impl Mesh {
         }
     }
 
-    pub fn draw(&self, render_pass: &mut wgpu::RenderPass) {
+    pub fn bind(&self, render_pass: &mut wgpu::RenderPass) {
         render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         render_pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+    }
+
+    pub fn draw(&self, render_pass: &mut wgpu::RenderPass) {
         render_pass.draw_indexed(0..self.index_count, 0, 0..1);
     }
 }
