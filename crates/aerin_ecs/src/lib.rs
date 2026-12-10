@@ -1,4 +1,5 @@
 pub mod component;
+pub mod components;
 pub mod ecs;
 pub mod entity;
 pub mod resource;
