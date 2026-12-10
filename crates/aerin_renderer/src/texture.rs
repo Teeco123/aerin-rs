@@ -161,6 +161,10 @@ impl Texture {
         &self.view
     }
 
+    pub fn binding(&self) -> wgpu::BindingResource<'_> {
+        wgpu::BindingResource::TextureView(&self.view)
+    }
+
     pub fn bind(&self, render_pass: &mut wgpu::RenderPass, index: u32) {
         render_pass.set_bind_group(index, &self.bind_group, &[]);
     }

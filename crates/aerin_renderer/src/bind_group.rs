@@ -75,7 +75,7 @@ impl<'a> BindGroupBuilder<'a> {
         });
         self.entries.push(wgpu::BindGroupEntry {
             binding,
-            resource: wgpu::BindingResource::TextureView(texture.view()),
+            resource: texture.binding(),
         });
         self
     }
