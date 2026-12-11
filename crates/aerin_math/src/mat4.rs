@@ -1,3 +1,5 @@
+use std::ops::Mul;
+
 use crate::{Vec3, Vec4};
 
 #[derive(Debug, Copy, Clone)]
@@ -113,5 +115,40 @@ impl Mat4 {
             Vec4::new(0.0, 0.0, m22, -1.0),
             Vec4::new(0.0, 0.0, m32, 0.0),
         )
+    }
+}
+
+impl Mul for Mat4 {
+    type Output = Mat4;
+
+    #[inline]
+    fn mul(self, rhs: Self) -> Self::Output {
+        let mul_col = |col: Vec4| {
+            Vec4::new(
+                self.x_col.x * col.x
+                    + self.y_col.x * col.y
+                    + self.z_col.x * col.z
+                    + self.w_col.x * col.w,
+                self.x_col.y * col.x
+                    + self.y_col.y * col.y
+                    + self.z_col.y * col.z
+                    + self.w_col.y * col.w,
+                self.x_col.z * col.x
+                    + self.y_col.z * col.y
+                    + self.z_col.z * col.z
+                    + self.w_col.z * col.w,
+                self.x_col.w * col.x
+                    + self.y_col.w * col.y
+                    + self.z_col.w * col.z
+                    + self.w_col.w * col.w,
+            )
+        };
+
+        Self {
+            x_col: mul_col(rhs.x_col),
+            y_col: mul_col(rhs.y_col),
+            z_col: mul_col(rhs.z_col),
+            w_col: mul_col(rhs.w_col),
+        }
     }
 }

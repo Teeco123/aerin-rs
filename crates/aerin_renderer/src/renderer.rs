@@ -1,5 +1,13 @@
+use aerin_math::Mat4;
 use aerin_window::Window;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
+
+use crate::{BindGroupBuilder, Mesh, Shader, StorageBuffer, Uniform};
+
+pub struct DrawItem {
+    pub shader: u32,
+    pub mesh: u32,
+}
 
 pub struct RenderPass<'a> {
     pub renderer: &'a Renderer,
@@ -33,6 +41,28 @@ pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+
+    pub meshes: HashMap<u32, Mesh>,
+    pub next_mesh_id: u32,
+
+    pub shaders: HashMap<u32, Shader>,
+    pub next_shader_id: u32,
+
+    // Group 0
+    pub global_bind_group: wgpu::BindGroup,
+    pub global_bind_group_layout: wgpu::BindGroupLayout,
+    pub camera_buffer: Uniform<[f32; 16]>,
+
+    // Group 1
+    pub material_bind_group: wgpu::BindGroup,
+    pub material_bind_group_layout: wgpu::BindGroupLayout,
+
+    //Group 2
+    pub entity_bind_group: wgpu::BindGroup,
+    pub entity_bind_group_layout: wgpu::BindGroupLayout,
+    pub entity_buffer: StorageBuffer<[f32; 16]>,
+    pub entities_count: u64,
+    pub draw_items: Vec<DrawItem>,
 }
 
 impl Renderer {
@@ -85,8 +115,8 @@ impl Renderer {
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: surface_format,
-            width: width,
-            height: height,
+            width,
+            height,
             present_mode: surface_caps.present_modes[0],
             alpha_mode: surface_caps.alpha_modes[0],
             view_formats: vec![],
@@ -94,11 +124,39 @@ impl Renderer {
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
 
+        let camera_buffer = Uniform::new(&device, Mat4::IDENTITY.to_array());
+        let (global_layout, global_bind_group) = BindGroupBuilder::new()
+            .add_uniform(&camera_buffer, wgpu::ShaderStages::VERTEX)
+            .build(&device);
+
+        let (material_layout, material_bind_group) = BindGroupBuilder::new().build(&device);
+
+        const MAX_ENTITIES: usize = 1024;
+        let initial_data = vec![Mat4::IDENTITY.to_array(); MAX_ENTITIES];
+        let entity_buffer = StorageBuffer::new(&device, &initial_data, true);
+        let (entity_layout, entity_bind_group) = BindGroupBuilder::new()
+            .add_storage_buffer(&entity_buffer, wgpu::ShaderStages::VERTEX)
+            .build(&device);
+
         Self {
             surface,
             device,
             queue,
             config,
+            meshes: HashMap::new(),
+            next_mesh_id: 0,
+            shaders: HashMap::new(),
+            next_shader_id: 0,
+            global_bind_group,
+            global_bind_group_layout: global_layout,
+            camera_buffer,
+            material_bind_group,
+            material_bind_group_layout: material_layout,
+            entity_bind_group,
+            entity_bind_group_layout: entity_layout,
+            entity_buffer,
+            entities_count: 0,
+            draw_items: Vec::new(),
         }
     }
 }
@@ -115,6 +173,20 @@ impl Renderer {
     pub fn format(&self) -> wgpu::TextureFormat {
         self.config.format
     }
+
+    pub fn register_mesh(&mut self, mesh: Mesh) -> u32 {
+        let id = self.next_mesh_id;
+        self.meshes.insert(id, mesh);
+        self.next_mesh_id += 1;
+        id
+    }
+
+    pub fn register_shader(&mut self, shader: Shader) -> u32 {
+        let id = self.next_mesh_id;
+        self.shaders.insert(id, shader);
+        self.next_shader_id += 1;
+        id
+    }
 }
 
 impl Renderer {
@@ -126,12 +198,7 @@ impl Renderer {
         }
     }
 
-    pub fn render<C, S, U>(&mut self, mut compute_fn: C, mut scene_fn: S, mut ui_fn: U)
-    where
-        C: FnMut(&mut wgpu::ComputePass),
-        S: FnMut(&mut RenderPass),
-        U: FnMut(&mut wgpu::RenderPass<'static>),
-    {
+    pub fn render(&mut self) {
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
@@ -152,13 +219,7 @@ impl Renderer {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-        {
-            let mut cpass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("Compute Pass"),
-                timestamp_writes: None,
-            });
-            compute_fn(&mut cpass);
-        }
+
         {
             let mut ctx = RenderPass {
                 renderer: self,
@@ -166,29 +227,27 @@ impl Renderer {
                 view: &view,
             };
 
-            scene_fn(&mut ctx);
-        }
-        {
-            let mut rpass = encoder
-                .begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: None,
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &view,
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Load,
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                })
-                .forget_lifetime();
+            let mut render_pass = ctx.begin_pass(&view);
+            render_pass.set_bind_group(0, &self.global_bind_group, &[]);
+            render_pass.set_bind_group(2, &self.entity_bind_group, &[]);
+            let mut current_pipeline: Option<u32> = None;
 
-            ui_fn(&mut rpass);
+            for (i, item) in self.draw_items.iter().enumerate() {
+                if let (Some(shader), Some(mesh)) =
+                    (self.shaders.get(&item.shader), self.meshes.get(&item.mesh))
+                {
+                    if current_pipeline != Some(item.shader) {
+                        shader.bind(&mut render_pass);
+                        current_pipeline = Some(item.shader);
+                    }
+
+                    render_pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+                    render_pass
+                        .set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                    let idx = i as u32;
+                    render_pass.draw_indexed(0..mesh.index_count, 0, idx..(idx + 1));
+                }
+            }
         }
 
         self.queue.submit(Some(encoder.finish()));

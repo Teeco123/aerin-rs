@@ -68,6 +68,7 @@ impl WindowApp for App {
 
     fn on_update(&mut self) {
         self.ecs.update();
+        self.ecs.get_resource_mut::<Renderer>().render();
         self.ecs.get_resource_mut::<Input>().clear_frame();
     }
 }

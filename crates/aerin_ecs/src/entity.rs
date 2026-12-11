@@ -14,8 +14,8 @@ impl EntityManager {
     pub fn new() -> Self {
         Self {
             entities: 0,
-            signatures: vec![0; 32],
-            available: (0..=32).collect(),
+            signatures: vec![0; 1100],
+            available: (0..=1100).collect(),
         }
     }
 

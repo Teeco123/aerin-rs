@@ -1,10 +1,15 @@
 use std::cell::{Ref, RefMut};
 
 use crate::component::Component;
+use crate::components::camera::Camera;
+use crate::components::mesh::MeshComponent;
+use crate::components::shader::ShaderComponent;
+use crate::components::transform::TransformComponent;
 use crate::entity::{Entity, EntityManager};
 use crate::resource::Resources;
 use crate::sparse_set::ComponentManager;
 use crate::system::{SystemManager, SystemTrait};
+use crate::systems::renderable::RenderableSystem;
 
 pub struct ECS {
     entity_manager: EntityManager,
@@ -15,12 +20,24 @@ pub struct ECS {
 
 impl ECS {
     pub fn new() -> Self {
-        Self {
+        let mut ecs = ECS {
             entity_manager: EntityManager::new(),
             component_manager: ComponentManager::new(),
             system_manager: Some(SystemManager::new()),
             resources: Resources::new(),
-        }
+        };
+
+        ecs.register_component::<MeshComponent>();
+        ecs.register_component::<TransformComponent>();
+        ecs.register_component::<ShaderComponent>();
+        ecs.register_component::<Camera>();
+
+        ecs.register_system::<RenderableSystem>();
+        ecs.update_signature::<RenderableSystem, TransformComponent>();
+        ecs.update_signature::<RenderableSystem, MeshComponent>();
+        ecs.update_signature::<RenderableSystem, ShaderComponent>();
+
+        ecs
     }
 
     /// ===========
