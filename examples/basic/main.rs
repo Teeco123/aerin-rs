@@ -2,7 +2,7 @@ mod systems;
 
 use aerin_app::App;
 use aerin_ecs::components::{
-    camera::Camera, mesh::MeshComponent, shader::ShaderComponent, transform::TransformComponent,
+    camera::Camera, material::MaterialComponent, mesh::MeshComponent, transform::TransformComponent,
 };
 use aerin_window::WindowConfig;
 
@@ -24,7 +24,7 @@ fn main() {
     for _ in 0..=1000 {
         let i = app.ecs.create_entity();
         app.ecs.insert_component::<TransformComponent>(i);
-        app.ecs.insert_component::<ShaderComponent>(i);
+        app.ecs.insert_component::<MaterialComponent>(i);
         app.ecs.insert_component::<MeshComponent>(i);
     }
 

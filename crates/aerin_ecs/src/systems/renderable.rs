@@ -4,7 +4,7 @@ use aerin_time::Time;
 use std::hash::{BuildHasher, Hasher, RandomState};
 
 use crate::components::{
-    mesh::MeshComponent, shader::ShaderComponent, transform::TransformComponent,
+    material::MaterialComponent, mesh::MeshComponent, transform::TransformComponent,
 };
 
 fn rand_f32() -> f32 {
@@ -40,10 +40,10 @@ impl crate::SystemTrait for RenderableSystem {
             .map(|id| {
                 let cmp = ecs.get_component::<TransformComponent>(*id);
                 let mesh_id = ecs.get_component::<MeshComponent>(*id).mesh_id;
-                let shader_id = ecs.get_component::<ShaderComponent>(*id).shader_id;
+                let material_id = ecs.get_component::<MaterialComponent>(*id).material_id;
 
                 renderer.draw_items.push(DrawItem {
-                    shader: shader_id,
+                    material: material_id,
                     mesh: mesh_id,
                 });
 

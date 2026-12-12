@@ -3,6 +3,7 @@ use crate::Vertex;
 #[derive(Clone)]
 pub struct Shader {
     pipeline: wgpu::RenderPipeline,
+    layouts: Vec<wgpu::BindGroupLayout>,
 }
 
 impl Shader {
@@ -62,8 +63,16 @@ impl Shader {
             cache: None,
         });
 
+        let mut layouts = Vec::new();
+        for layout in bind_group_layouts {
+            if let Some(layout) = *layout {
+                layouts.push(layout.clone());
+            }
+        }
+
         Self {
             pipeline: render_pipeline,
+            layouts,
         }
     }
 

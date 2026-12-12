@@ -1,5 +1,6 @@
 pub mod bind_group;
 pub mod compute;
+pub mod material;
 pub mod mesh;
 mod models;
 pub mod renderer;

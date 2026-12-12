@@ -3,12 +3,12 @@ use aerin_window::Window;
 use std::{collections::HashMap, sync::Arc};
 
 use crate::{
-    BindGroupBuilder, Mesh, Shader, StorageBuffer, Uniform, Vertex, models::CUBE_BINARY,
-    shaders::DEFAULT_SHADER_SOURCE,
+    BindGroupBuilder, Mesh, Shader, StorageBuffer, Uniform, Vertex, material::Material,
+    models::CUBE_BINARY, shaders::DEFAULT_SHADER_SOURCE,
 };
 
 pub struct DrawItem {
-    pub shader: u32,
+    pub material: u32,
     pub mesh: u32,
 }
 
@@ -59,15 +59,14 @@ pub struct Renderer {
     pub shaders: HashMap<u32, Shader>,
     pub next_shader_id: u32,
 
+    pub materials: HashMap<u32, Material>,
+    pub next_material_id: u32,
+
     // Group 0
     pub global_bind_group: wgpu::BindGroup,
     pub global_bind_group_layout: wgpu::BindGroupLayout,
     pub camera_buffer: Uniform<[f32; 16]>,
     pub time_buffer: Uniform<TimeUniform>,
-
-    // Group 1
-    pub material_bind_group: wgpu::BindGroup,
-    pub material_bind_group_layout: wgpu::BindGroupLayout,
 
     //Group 2
     pub entity_bind_group: wgpu::BindGroup,
@@ -151,8 +150,6 @@ impl Renderer {
             .add_uniform(&time_buffer, wgpu::ShaderStages::VERTEX)
             .build(&device);
 
-        let (material_layout, material_bind_group) = BindGroupBuilder::new().build(&device);
-
         const MAX_ENTITIES: usize = 1024;
         let initial_data = vec![Mat4::IDENTITY.to_array(); MAX_ENTITIES];
         let entity_buffer = StorageBuffer::new(&device, &initial_data, true);
@@ -169,12 +166,12 @@ impl Renderer {
             next_mesh_id: 0,
             shaders: HashMap::new(),
             next_shader_id: 0,
+            materials: HashMap::new(),
+            next_material_id: 0,
             global_bind_group,
             global_bind_group_layout: global_layout,
             camera_buffer,
             time_buffer,
-            material_bind_group,
-            material_bind_group_layout: material_layout,
             entity_bind_group,
             entity_bind_group_layout: entity_layout,
             entity_buffer,
@@ -182,8 +179,17 @@ impl Renderer {
             draw_items: Vec::new(),
         };
 
-        renderer.load_shader(DEFAULT_SHADER_SOURCE);
         renderer.load_mesh(CUBE_BINARY);
+
+        let (material_layout, material_bind_group) =
+            BindGroupBuilder::new().build(renderer.device());
+
+        let shader = renderer.load_shader(DEFAULT_SHADER_SOURCE, Some(&material_layout));
+        let material = Material {
+            shader,
+            bind_group: material_bind_group,
+        };
+        renderer.register_material(material);
 
         renderer
     }
@@ -200,6 +206,13 @@ impl Renderer {
 
     pub fn format(&self) -> wgpu::TextureFormat {
         self.config.format
+    }
+
+    pub fn register_material(&mut self, material: Material) -> u32 {
+        let id = self.next_material_id;
+        self.materials.insert(id, material);
+        self.next_material_id += 1;
+        id
     }
 
     pub fn register_mesh(&mut self, mesh: Mesh) -> u32 {
@@ -258,18 +271,18 @@ impl Renderer {
         self.register_mesh(mesh)
     }
 
-    pub fn load_shader(&mut self, source: &str) {
+    pub fn load_shader(&mut self, source: &str, layout: Option<&wgpu::BindGroupLayout>) -> u32 {
         let shader = Shader::new(
             self.device(),
             source,
             self.format(),
             &[
                 Some(&self.global_bind_group_layout),
-                Some(&self.material_bind_group_layout),
+                layout,
                 Some(&self.entity_bind_group_layout),
             ],
         );
-        self.register_shader(shader);
+        self.register_shader(shader)
     }
 
     pub fn register_shader(&mut self, shader: Shader) -> u32 {
@@ -321,15 +334,24 @@ impl Renderer {
             let mut render_pass = ctx.begin_pass(&view);
             render_pass.set_bind_group(0, &self.global_bind_group, &[]);
             render_pass.set_bind_group(2, &self.entity_bind_group, &[]);
+
+            let mut current_material: Option<u32> = None;
             let mut current_pipeline: Option<u32> = None;
 
             for (i, item) in self.draw_items.iter().enumerate() {
-                if let (Some(shader), Some(mesh)) =
-                    (self.shaders.get(&item.shader), self.meshes.get(&item.mesh))
-                {
-                    if current_pipeline != Some(item.shader) {
+                if let (Some(material), Some(mesh)) = (
+                    self.materials.get(&item.material),
+                    self.meshes.get(&item.mesh),
+                ) {
+                    if current_pipeline != Some(material.shader) {
+                        let shader = self.shaders.get(&material.shader).unwrap();
                         shader.bind(&mut render_pass);
-                        current_pipeline = Some(item.shader);
+                        current_pipeline = Some(material.shader);
+                    }
+
+                    if current_material != Some(item.material) {
+                        render_pass.set_bind_group(1, &material.bind_group, &[]);
+                        current_material = Some(item.material);
                     }
 
                     render_pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));

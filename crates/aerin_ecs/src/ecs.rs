@@ -2,8 +2,8 @@ use std::cell::{Ref, RefMut};
 
 use crate::component::Component;
 use crate::components::camera::Camera;
+use crate::components::material::MaterialComponent;
 use crate::components::mesh::MeshComponent;
-use crate::components::shader::ShaderComponent;
 use crate::components::transform::TransformComponent;
 use crate::entity::{Entity, EntityManager};
 use crate::resource::Resources;
@@ -29,13 +29,13 @@ impl ECS {
 
         ecs.register_component::<MeshComponent>();
         ecs.register_component::<TransformComponent>();
-        ecs.register_component::<ShaderComponent>();
+        ecs.register_component::<MaterialComponent>();
         ecs.register_component::<Camera>();
 
         ecs.register_system::<RenderableSystem>();
         ecs.update_signature::<RenderableSystem, TransformComponent>();
         ecs.update_signature::<RenderableSystem, MeshComponent>();
-        ecs.update_signature::<RenderableSystem, ShaderComponent>();
+        ecs.update_signature::<RenderableSystem, MaterialComponent>();
 
         ecs
     }
