@@ -9,6 +9,14 @@ pub struct DrawItem {
     pub mesh: u32,
 }
 
+#[repr(C)]
+#[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct TimeUniform {
+    pub elapsed: f32,
+    pub delta: f32,
+    pub _pad: [f32; 2],
+}
+
 pub struct RenderPass<'a> {
     pub renderer: &'a Renderer,
     pub encoder: &'a mut wgpu::CommandEncoder,
@@ -52,6 +60,7 @@ pub struct Renderer {
     pub global_bind_group: wgpu::BindGroup,
     pub global_bind_group_layout: wgpu::BindGroupLayout,
     pub camera_buffer: Uniform<[f32; 16]>,
+    pub time_buffer: Uniform<TimeUniform>,
 
     // Group 1
     pub material_bind_group: wgpu::BindGroup,
@@ -125,8 +134,17 @@ impl Renderer {
         };
 
         let camera_buffer = Uniform::new(&device, Mat4::IDENTITY.to_array());
+        let time_buffer = Uniform::new(
+            &device,
+            TimeUniform {
+                elapsed: 0.0,
+                delta: 0.0,
+                _pad: [0.0; 2],
+            },
+        );
         let (global_layout, global_bind_group) = BindGroupBuilder::new()
             .add_uniform(&camera_buffer, wgpu::ShaderStages::VERTEX)
+            .add_uniform(&time_buffer, wgpu::ShaderStages::VERTEX)
             .build(&device);
 
         let (material_layout, material_bind_group) = BindGroupBuilder::new().build(&device);
@@ -150,6 +168,7 @@ impl Renderer {
             global_bind_group,
             global_bind_group_layout: global_layout,
             camera_buffer,
+            time_buffer,
             material_bind_group,
             material_bind_group_layout: material_layout,
             entity_bind_group,

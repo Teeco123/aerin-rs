@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 aerin_app = { path = "crates/aerin_app" }
 aerin_ecs = { path = "crates/aerin_ecs" }
+aerin_time = { path = "crates/aerin_time" }
 aerin_input = { path = "crates/aerin_input" }
 aerin_math = { path = "crates/aerin_math" }
 aerin_renderer = { path = "crates/aerin_renderer" }

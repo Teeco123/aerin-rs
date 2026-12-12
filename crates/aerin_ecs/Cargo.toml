@@ -6,3 +6,4 @@ edition.workspace = true
 [dependencies]
 aerin_math = { path = "../aerin_math" }
 aerin_renderer = { path = "../aerin_renderer" }
+aerin_time = { path = "../aerin_time" }

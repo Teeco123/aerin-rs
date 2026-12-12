@@ -1,5 +1,6 @@
 use aerin_math::{Mat4, Vec2, Vec3};
 use aerin_renderer::{Mesh, Renderer, Shader, Vertex, renderer::DrawItem};
+use aerin_time::Time;
 use std::hash::{BuildHasher, Hasher, RandomState};
 
 use crate::components::{
@@ -17,8 +18,17 @@ struct CameraUniform {
     view_proj: mat4x4<f32>,
 };
 
+struct TimeUniform {
+    elapsed: f32,
+    delta: f32,
+    _pad: vec2<f32>,
+};
+
 @group(0) @binding(0)
 var<uniform> camera: CameraUniform;
+
+@group(0) @binding(1)
+var<uniform> time: TimeUniform;
 
 @group(2) @binding(0)
 var<storage, read> models: array<mat4x4<f32>>;
@@ -232,6 +242,7 @@ impl crate::SystemTrait for RenderableSystem {
     }
     fn update(&mut self, entities: &mut [crate::Entity], ecs: &mut crate::ECS) {
         let mut renderer = ecs.get_resource_mut::<Renderer>();
+        let time = ecs.get_resource::<Time>();
         renderer.draw_items.clear();
 
         let transforms: Vec<[f32; 16]> = entities
@@ -250,9 +261,9 @@ impl crate::SystemTrait for RenderableSystem {
                 });
 
                 let translation = Mat4::translate(cmp.position);
-                let rotation = Mat4::rotate_y(cmp.rotation.y)
-                    * Mat4::rotate_x(cmp.rotation.x)
-                    * Mat4::rotate_z(cmp.rotation.z);
+                let rotation = Mat4::rotate_y(cmp.rotation.y + time.elapsed())
+                    * Mat4::rotate_x(cmp.rotation.x + time.elapsed())
+                    * Mat4::rotate_z(cmp.rotation.z + time.elapsed());
                 let scale = Mat4::scale(cmp.scale);
 
                 (translation * rotation * scale).to_array()

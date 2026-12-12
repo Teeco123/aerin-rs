@@ -89,12 +89,13 @@ impl SystemTrait for CameraMovementSystem {
         };
 
         let renderer = ecs.get_resource::<Renderer>();
+        let window = ecs.get_resource::<aerin_window::Window>();
         let camera_cmp = ecs.get_component::<Camera>(camera_id);
 
         let proj = Mat4::projection(
             camera_cmp.fov,
-            camera_cmp.width as f32,
-            camera_cmp.height as f32,
+            window.width() as f32,
+            window.height() as f32,
             camera_cmp.near_plane,
             camera_cmp.far_plane,
         );
