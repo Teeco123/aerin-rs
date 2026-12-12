@@ -3,6 +3,7 @@ pub mod compute;
 pub mod mesh;
 pub mod renderer;
 pub mod shader;
+mod shaders;
 pub mod storage_buffer;
 pub mod texture;
 pub mod uniform;

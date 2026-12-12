@@ -2,7 +2,9 @@ use aerin_math::Mat4;
 use aerin_window::Window;
 use std::{collections::HashMap, sync::Arc};
 
-use crate::{BindGroupBuilder, Mesh, Shader, StorageBuffer, Uniform};
+use crate::{
+    BindGroupBuilder, Mesh, Shader, StorageBuffer, Uniform, shaders::DEFAULT_SHADER_SOURCE,
+};
 
 pub struct DrawItem {
     pub shader: u32,
@@ -133,6 +135,7 @@ impl Renderer {
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
 
+        // Bind groups and layouts
         let camera_buffer = Uniform::new(&device, Mat4::IDENTITY.to_array());
         let time_buffer = Uniform::new(
             &device,
@@ -156,7 +159,7 @@ impl Renderer {
             .add_storage_buffer(&entity_buffer, wgpu::ShaderStages::VERTEX)
             .build(&device);
 
-        Self {
+        let mut renderer = Renderer {
             surface,
             device,
             queue,
@@ -176,7 +179,22 @@ impl Renderer {
             entity_buffer,
             entities_count: 0,
             draw_items: Vec::new(),
-        }
+        };
+
+        // Default shader
+        let default_shader = Shader::new(
+            &renderer.device(),
+            DEFAULT_SHADER_SOURCE,
+            renderer.format(),
+            &[
+                Some(&renderer.global_bind_group_layout),
+                Some(&renderer.material_bind_group_layout),
+                Some(&renderer.entity_bind_group_layout),
+            ],
+        );
+        renderer.register_shader(default_shader);
+
+        renderer
     }
 }
 
