@@ -182,19 +182,7 @@ impl Renderer {
             draw_items: Vec::new(),
         };
 
-        // Default shader
-        let default_shader = Shader::new(
-            renderer.device(),
-            DEFAULT_SHADER_SOURCE,
-            renderer.format(),
-            &[
-                Some(&renderer.global_bind_group_layout),
-                Some(&renderer.material_bind_group_layout),
-                Some(&renderer.entity_bind_group_layout),
-            ],
-        );
-        renderer.register_shader(default_shader);
-
+        renderer.load_shader(DEFAULT_SHADER_SOURCE);
         renderer.load_mesh(CUBE_BINARY);
 
         renderer
@@ -268,6 +256,20 @@ impl Renderer {
 
         let mesh = Mesh::new(self.device(), &vertices, &indices);
         self.register_mesh(mesh)
+    }
+
+    pub fn load_shader(&mut self, source: &str) {
+        let shader = Shader::new(
+            self.device(),
+            source,
+            self.format(),
+            &[
+                Some(&self.global_bind_group_layout),
+                Some(&self.material_bind_group_layout),
+                Some(&self.entity_bind_group_layout),
+            ],
+        );
+        self.register_shader(shader);
     }
 
     pub fn register_shader(&mut self, shader: Shader) -> u32 {
