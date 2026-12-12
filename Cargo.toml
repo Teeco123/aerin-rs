@@ -35,6 +35,7 @@ license = "MIT OR Apache-2.0"
 winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 raw-window-handle = "0.6"
 glow = "0.17"
+gltf = "1.4"
 glutin = "0.32"
 wgpu = "30.0"
 bytemuck = "1.25"

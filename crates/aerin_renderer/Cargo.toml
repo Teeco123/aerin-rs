@@ -11,3 +11,4 @@ bytemuck.workspace = true
 glow.workspace = true
 glutin.workspace = true
 raw-window-handle.workspace = true
+gltf.workspace = true

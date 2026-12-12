@@ -1,9 +1,10 @@
-use aerin_math::Mat4;
+use aerin_math::{Mat4, Vec2, Vec3};
 use aerin_window::Window;
 use std::{collections::HashMap, sync::Arc};
 
 use crate::{
-    BindGroupBuilder, Mesh, Shader, StorageBuffer, Uniform, shaders::DEFAULT_SHADER_SOURCE,
+    BindGroupBuilder, Mesh, Shader, StorageBuffer, Uniform, Vertex, models::CUBE_BINARY,
+    shaders::DEFAULT_SHADER_SOURCE,
 };
 
 pub struct DrawItem {
@@ -183,7 +184,7 @@ impl Renderer {
 
         // Default shader
         let default_shader = Shader::new(
-            &renderer.device(),
+            renderer.device(),
             DEFAULT_SHADER_SOURCE,
             renderer.format(),
             &[
@@ -193,6 +194,8 @@ impl Renderer {
             ],
         );
         renderer.register_shader(default_shader);
+
+        renderer.load_mesh(CUBE_BINARY);
 
         renderer
     }
@@ -216,6 +219,55 @@ impl Renderer {
         self.meshes.insert(id, mesh);
         self.next_mesh_id += 1;
         id
+    }
+
+    pub fn load_mesh(&mut self, bytes: &[u8]) -> u32 {
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+
+        let (document, buffers, _) = gltf::import_slice(bytes).unwrap();
+
+        for mesh in document.meshes() {
+            for primitive in mesh.primitives() {
+                let reader = primitive.reader(|buffer| Some(&buffers[buffer.index()]));
+
+                let Some(positions) = reader.read_positions() else {
+                    continue;
+                };
+
+                let base_vertex = vertices.len() as u32;
+
+                let mut colors = reader.read_colors(0).map(|uv| uv.into_rgb_f32());
+                let mut uvs = reader.read_tex_coords(0).map(|uv| uv.into_f32());
+                for pos in positions {
+                    let color = colors
+                        .as_mut()
+                        .and_then(|iter| iter.next())
+                        .unwrap_or([1.0, 1.0, 1.0]);
+                    let uv = uvs
+                        .as_mut()
+                        .and_then(|iter| iter.next())
+                        .unwrap_or([0.0, 0.0]);
+
+                    vertices.push(Vertex {
+                        position: Vec3::new(pos[0], pos[1], pos[2]),
+                        color: Vec3::new(color[0], color[1], color[2]),
+                        uv: Vec2::new(uv[0], uv[1]),
+                    });
+                }
+
+                let added_vertices = vertices.len() as u32 - base_vertex;
+
+                if let Some(read_indices) = reader.read_indices() {
+                    indices.extend(read_indices.into_u32().map(|i| base_vertex + i));
+                } else {
+                    indices.extend(base_vertex..(base_vertex + added_vertices));
+                }
+            }
+        }
+
+        let mesh = Mesh::new(self.device(), &vertices, &indices);
+        self.register_mesh(mesh)
     }
 
     pub fn register_shader(&mut self, shader: Shader) -> u32 {
