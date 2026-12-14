@@ -54,7 +54,7 @@ impl SystemTrait for CameraMovementSystem {
             (forward, right, up, dx, dy)
         };
 
-        let speed = 5.0;
+        let speed = 20.0;
         let sensitivity = 0.002;
         let dt = 0.016;
 

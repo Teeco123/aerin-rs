@@ -1,7 +1,7 @@
 use wgpu::util::DeviceExt;
 
 pub struct Uniform<T: bytemuck::Pod> {
-    buffer: wgpu::Buffer,
+    pub buffer: wgpu::Buffer,
     _marker: std::marker::PhantomData<T>,
 }
 

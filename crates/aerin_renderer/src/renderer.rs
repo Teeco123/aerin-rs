@@ -20,6 +20,14 @@ pub struct TimeUniform {
     pub _pad: [f32; 2],
 }
 
+#[repr(C)]
+#[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct StandardUniforms {
+    pub base_color: [f32; 4],
+    pub roughness: f32,
+    pub _pad: [f32; 3],
+}
+
 pub struct RenderPass<'a> {
     pub renderer: &'a Renderer,
     pub encoder: &'a mut wgpu::CommandEncoder,
@@ -181,13 +189,24 @@ impl Renderer {
 
         renderer.load_mesh(CUBE_BINARY);
 
-        let (material_layout, material_bind_group) =
-            BindGroupBuilder::new().build(renderer.device());
+        let material_uniform = Uniform::new(
+            renderer.device(),
+            StandardUniforms {
+                base_color: [1.0; 4],
+                roughness: 1.0,
+                _pad: [0.0; 3],
+            },
+        );
+
+        let (material_layout, material_bind_group) = BindGroupBuilder::new()
+            .add_uniform(&material_uniform, wgpu::ShaderStages::VERTEX_FRAGMENT)
+            .build(renderer.device());
 
         let shader = renderer.load_shader(DEFAULT_SHADER_SOURCE, Some(&material_layout));
         let material = Material {
             shader,
             bind_group: material_bind_group,
+            uniform_buffer: Some(material_uniform.buffer),
         };
         renderer.register_material(material);
 
@@ -244,7 +263,7 @@ impl Renderer {
                     let color = colors
                         .as_mut()
                         .and_then(|iter| iter.next())
-                        .unwrap_or([1.0, 1.0, 1.0]);
+                        .unwrap_or([1.0, 0.7, 0.8]);
                     let uv = uvs
                         .as_mut()
                         .and_then(|iter| iter.next())
